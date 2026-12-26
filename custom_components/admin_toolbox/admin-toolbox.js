@@ -7,14 +7,111 @@ console.info("%c ADMIN-TOOLBOX %c 1.0.0 ", "color: white; background: #03a9f4; f
 const VERSION_SUFFIX = "_version_latest";
 const STATE_SUFFIX = "_state";
 const DEFAULT_STATS = ["sensor.processor_use", "sensor.memory_use_percent", "sensor.disk_use_percent", "sensor.load_1m"];
-const STAT_LABELS = {
-  processor_use: "CPU",
-  memory_use_percent: "Memory",
-  disk_use_percent: "Disk",
-  load_1m: "Load",
-  memory_free: "Free mem",
-  swap_use_percent: "Swap",
+
+// Every text the page shows, by language. To add a language, copy the "en"
+// block and translate the values; {name} marks a value filled in at render
+// time. A text missing from a language is shown in English.
+const TEXTS = {
+  en: {
+    stat_processor_use: "CPU",
+    stat_memory_use_percent: "Memory",
+    stat_disk_use_percent: "Disk",
+    stat_load_1m: "Load",
+    stat_memory_free: "Free mem",
+    stat_swap_use_percent: "Swap",
+    chart_now: "now",
+    loading: "Loading admin toolbox...",
+    render_failed: "Admin Toolbox failed to render: {error}",
+    sidebar_failed: "Admin Toolbox could not read your sidebar settings. This usually means Home Assistant has changed how it stores them.",
+    hidden_heading: "Hidden from sidebar",
+    hidden_hint: "Press and hold a card for controls",
+    hidden_empty: "This page collects whatever panels you have hidden from your own sidebar. To hide one: press and hold the \"Home Assistant\" title at the top of the sidebar, then drag items into the hidden area.",
+    extra_heading: "Other tools",
+    update_available: "Update available",
+    running: "Running",
+    stopped: "Stopped",
+    restart: "Restart",
+    restart_confirm: "Restart {name}?",
+    stop: "Stop",
+    stop_confirm: "Stop {name}?",
+    start: "Start",
+    start_confirm: "Start {name}?",
+    logs: "View logs",
+    info: "Add-on page",
+    edit: "Edit",
+    remove: "Remove",
+    remove_confirm: "Remove {name}?",
+    cancel: "Cancel",
+    save: "Save",
+    link_add: "Add a link",
+    link_unnamed: "Link {number}",
+    link_malformed: "extra[{index}] is missing name or url",
+    link_incomplete: "Name and Address are both required.",
+    link_save_failed: "Admin Toolbox could not save this change.",
+    link_name: "Name",
+    link_address: "Address",
+    link_icon: "Icon",
+    logo_custom: "Custom image",
+    logo_change: "Change",
+    logo_use_icon: "Use an icon instead",
+    logo_search: "Search app logos...",
+    logo_suggestions: "Did you mean?",
+  },
+  de: {
+    stat_processor_use: "CPU",
+    stat_memory_use_percent: "Speicher",
+    stat_disk_use_percent: "Festplatte",
+    stat_load_1m: "Last",
+    stat_memory_free: "Freier Speicher",
+    stat_swap_use_percent: "Auslagerung",
+    chart_now: "jetzt",
+    loading: "Admin Toolbox wird geladen …",
+    render_failed: "Admin Toolbox konnte nicht angezeigt werden: {error}",
+    sidebar_failed: "Admin Toolbox konnte die Einstellungen deiner Seitenleiste nicht lesen. Meist hat Home Assistant geändert, wie es sie speichert.",
+    hidden_heading: "In der Seitenleiste ausgeblendet",
+    hidden_hint: "Karte gedrückt halten für die Steuerung",
+    hidden_empty: "Diese Seite sammelt alle Einträge, die du in deiner Seitenleiste ausgeblendet hast. Zum Ausblenden hältst du oben in der Seitenleiste den Titel „Home Assistant“ gedrückt und ziehst Einträge in den ausgeblendeten Bereich.",
+    extra_heading: "Weitere Werkzeuge",
+    update_available: "Update verfügbar",
+    running: "Läuft",
+    stopped: "Gestoppt",
+    restart: "Neu starten",
+    restart_confirm: "{name} neu starten?",
+    stop: "Stoppen",
+    stop_confirm: "{name} stoppen?",
+    start: "Starten",
+    start_confirm: "{name} starten?",
+    logs: "Protokoll ansehen",
+    info: "App-Seite",
+    edit: "Bearbeiten",
+    remove: "Entfernen",
+    remove_confirm: "{name} entfernen?",
+    cancel: "Abbrechen",
+    save: "Speichern",
+    link_add: "Link hinzufügen",
+    link_unnamed: "Link {number}",
+    link_malformed: "Bei extra[{index}] fehlt der Name oder die Adresse",
+    link_incomplete: "Name und Adresse müssen beide ausgefüllt sein.",
+    link_save_failed: "Admin Toolbox konnte diese Änderung nicht speichern.",
+    link_name: "Name",
+    link_address: "Adresse",
+    link_icon: "Icon",
+    logo_custom: "Eigenes Bild",
+    logo_change: "Ändern",
+    logo_use_icon: "Stattdessen ein Icon verwenden",
+    logo_search: "App-Logos suchen …",
+    logo_suggestions: "Meintest du?",
+  },
 };
+
+// The text for a key in the viewing user's language - "de-CH" falls back to
+// "de", and anything untranslated to English. Values are filled in as they
+// are, so a caller building HTML escapes the result.
+function translate(hass, key, values = {}) {
+  const language = (hass && hass.locale && hass.locale.language) || "en";
+  const texts = [TEXTS[language], TEXTS[language.split("-")[0]], TEXTS.en].find((t) => t && t[key]);
+  return texts ? texts[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match) : key;
+}
 
 // Escapes text interpolated into HTML - config values and entity attributes
 // come from the install and its owner, not from a trusted source.
@@ -256,9 +353,9 @@ function formatScaleLabel(value) {
 // against the honest 0-100 ceiling; anything else (load average, free memory)
 // has no natural ceiling, so it fits to its own window and labels that
 // window - an unlabelled fitted scale would look meaningful when it is not.
-function buildSparkline(values, unit, hours) {
+function buildSparkline(hass, values, unit, hours) {
   const windowLabel = `${hours}h`;
-  const timeAxis = `<div class="stat-time-axis"><span>${esc(windowLabel)}</span><span>now</span></div>`;
+  const timeAxis = `<div class="stat-time-axis"><span>${esc(windowLabel)}</span><span>${esc(translate(hass, "chart_now"))}</span></div>`;
   if (!Array.isArray(values) || values.length < 2) {
     return `<div class="stat-chart-row"><div class="stat-trace"></div></div>${timeAxis}`;
   }
@@ -287,9 +384,9 @@ function buildSparkline(values, unit, hours) {
   return `<div class="stat-chart-row">${scale}<div class="stat-trace">${svg}</div></div>${timeAxis}`;
 }
 
-function shortStatLabel(entityId, friendlyName) {
+function shortStatLabel(hass, entityId, friendlyName) {
   const objectId = entityId.split(".").slice(1).join(".");
-  if (STAT_LABELS[objectId]) return STAT_LABELS[objectId];
+  if (TEXTS.en[`stat_${objectId}`]) return translate(hass, `stat_${objectId}`);
   const name = String(friendlyName || objectId).replace(/^System Monitor\s*/i, "");
   const words = name.trim().split(/\s+/);
   return words.slice(0, 2).join(" ") || objectId;
@@ -389,6 +486,11 @@ class AdminToolboxPanel extends HTMLElement {
     }
   }
 
+  // A text in the user's language, escaped for use in HTML.
+  _t(key, values) {
+    return esc(translate(this._hass, key, values));
+  }
+
   _statsEntityIds() {
     const hass = this._hass;
     if (!hass) return [];
@@ -409,6 +511,7 @@ class AdminToolboxPanel extends HTMLElement {
     if (!prev) return true;
     if (prev.panels !== next.panels) return true;
     if (prev.services !== next.services) return true;
+    if (prev.locale !== next.locale) return true;
     for (const id of this._relevantEntityIds()) {
       if (prev.states[id] !== next.states[id]) return true;
     }
@@ -798,7 +901,7 @@ class AdminToolboxPanel extends HTMLElement {
       img.dataset.plainUrl = url;
       img.src = themedSelfhstUrl(url, isDarkTheme(this._hass));
     }
-    if (nameEl) nameEl.textContent = name || "Custom image";
+    if (nameEl) nameEl.textContent = name || translate(this._hass, "logo_custom");
     if (logoRow) logoRow.hidden = false;
     if (iconRow) iconRow.hidden = true;
     if (searchRow) searchRow.hidden = true;
@@ -868,7 +971,7 @@ class AdminToolboxPanel extends HTMLElement {
     const iconInput = root.querySelector("[data-field='icon']");
     const icon = iconInput ? iconInput.value.trim() : "";
     if (!name || !rawUrl) {
-      this._form = { ...form, values: { name, url: rawUrl, icon }, error: "Name and Address are both required." };
+      this._form = { ...form, values: { name, url: rawUrl, icon }, error: translate(this._hass, "link_incomplete") };
       this._render();
       return;
     }
@@ -939,7 +1042,7 @@ class AdminToolboxPanel extends HTMLElement {
       if (this._form) this._attachFormListeners();
       this._attachImageFallbacks();
     } catch (err) {
-      this.shadowRoot.innerHTML = `<style>${this._styles()}</style><div class="error-block">Admin Toolbox failed to render: ${esc(err && err.message ? err.message : String(err))}</div>`;
+      this.shadowRoot.innerHTML = `<style>${this._styles()}</style><div class="error-block">${this._t("render_failed", { error: err && err.message ? err.message : String(err) })}</div>`;
     }
   }
 
@@ -987,8 +1090,8 @@ class AdminToolboxPanel extends HTMLElement {
       .map((id) => {
         const state = hass.states[id];
         const unit = state.attributes.unit_of_measurement || "";
-        const label = shortStatLabel(id, state.attributes.friendly_name);
-        const chart = buildSparkline(this._sparklineData.get(id), unit, this._chartHours());
+        const label = shortStatLabel(hass, id, state.attributes.friendly_name);
+        const chart = buildSparkline(hass, this._sparklineData.get(id), unit, this._chartHours());
         return `<div class="stat"><div class="stat-row"><span class="stat-label">${esc(label)}</span><span class="stat-value">${esc(state.state)}${esc(unit)}</span></div>${chart}</div>`;
       })
       .join("");
@@ -1029,8 +1132,8 @@ class AdminToolboxPanel extends HTMLElement {
     const menuHere = this._menu && this._menu.slug === card.urlPath ? this._menu : null;
     const actionErrorHere = this._actionError && this._actionError.slug === card.urlPath ? this._actionError : null;
     const badges = [];
-    if (card.updateAvailable) badges.push('<span class="badge update-badge" title="Update available"></span>');
-    if (card.running !== null) badges.push(`<span class="badge running-dot ${card.running ? "running" : "stopped"}" title="${card.running ? "Running" : "Stopped"}"></span>`);
+    if (card.updateAvailable) badges.push(`<span class="badge update-badge" title="${this._t("update_available")}"></span>`);
+    if (card.running !== null) badges.push(`<span class="badge running-dot ${card.running ? "running" : "stopped"}" title="${this._t(card.running ? "running" : "stopped")}"></span>`);
 
     let overlay = "";
     if (menuHere) {
@@ -1055,42 +1158,41 @@ class AdminToolboxPanel extends HTMLElement {
     const slug = esc(card.urlPath);
     const title = esc(card.title);
     if (menu.mode === "confirm") {
-      const verb = { restart: "Restart", stop: "Stop", start: "Start" }[menu.action];
       return `
         <div class="menu-overlay" data-role="menu">
-          <div class="menu-question">${verb} ${title}?</div>
+          <div class="menu-question">${this._t(`${menu.action}_confirm`, { name: card.title })}</div>
           <div class="menu-row">
-            <button data-menu-action="cancel" data-kind="addon" data-slug="${slug}">Cancel</button>
-            <button data-menu-action="${esc(menu.action)}" data-kind="addon" data-slug="${slug}" class="confirm-btn">${verb}</button>
+            <button data-menu-action="cancel" data-kind="addon" data-slug="${slug}">${this._t("cancel")}</button>
+            <button data-menu-action="${esc(menu.action)}" data-kind="addon" data-slug="${slug}" class="confirm-btn">${this._t(menu.action)}</button>
           </div>
         </div>`;
     }
     const buttons = [];
     if (hasControls) {
-      buttons.push(`<button data-menu-action="restart" data-kind="addon" data-slug="${slug}" data-title="${title}">Restart</button>`);
+      buttons.push(`<button data-menu-action="restart" data-kind="addon" data-slug="${slug}" data-title="${title}">${this._t("restart")}</button>`);
       if (card.running === true) {
-        buttons.push(`<button data-menu-action="stop" data-kind="addon" data-slug="${slug}" data-title="${title}">Stop</button>`);
+        buttons.push(`<button data-menu-action="stop" data-kind="addon" data-slug="${slug}" data-title="${title}">${this._t("stop")}</button>`);
       } else if (card.running === false) {
-        buttons.push(`<button data-menu-action="start" data-kind="addon" data-slug="${slug}" data-title="${title}">Start</button>`);
+        buttons.push(`<button data-menu-action="start" data-kind="addon" data-slug="${slug}" data-title="${title}">${this._t("start")}</button>`);
       } else {
-        buttons.push(`<button data-menu-action="stop" data-kind="addon" data-slug="${slug}" data-title="${title}">Stop</button>`);
-        buttons.push(`<button data-menu-action="start" data-kind="addon" data-slug="${slug}" data-title="${title}">Start</button>`);
+        buttons.push(`<button data-menu-action="stop" data-kind="addon" data-slug="${slug}" data-title="${title}">${this._t("stop")}</button>`);
+        buttons.push(`<button data-menu-action="start" data-kind="addon" data-slug="${slug}" data-title="${title}">${this._t("start")}</button>`);
       }
     }
-    buttons.push(`<button data-menu-action="logs" data-kind="addon" data-slug="${slug}">View logs</button>`);
-    buttons.push(`<button data-menu-action="info" data-kind="addon" data-slug="${slug}">Add-on page</button>`);
-    buttons.push(`<button data-menu-action="cancel" data-kind="addon" data-slug="${slug}">Cancel</button>`);
+    buttons.push(`<button data-menu-action="logs" data-kind="addon" data-slug="${slug}">${this._t("logs")}</button>`);
+    buttons.push(`<button data-menu-action="info" data-kind="addon" data-slug="${slug}">${this._t("info")}</button>`);
+    buttons.push(`<button data-menu-action="cancel" data-kind="addon" data-slug="${slug}">${this._t("cancel")}</button>`);
     return `<div class="menu-overlay" data-role="menu"><div class="menu-grid">${buttons.join("")}</div></div>`;
   }
 
   // Headings are the plugin speaking in its own voice on a page the user has
   // named, so they are theirs to change. Defaults are unchanged.
   _hiddenHeading() {
-    return this._config.hidden_heading || "Hidden from sidebar";
+    return this._config.hidden_heading || translate(this._hass, "hidden_heading");
   }
 
   _extraHeading() {
-    return this._config.extra_heading || "Other tools";
+    return this._config.extra_heading || translate(this._hass, "extra_heading");
   }
 
   _renderHiddenSection() {
@@ -1098,22 +1200,19 @@ class AdminToolboxPanel extends HTMLElement {
       return `
         <h2 class="section-heading">${esc(this._hiddenHeading())}</h2>
         <div class="error-block">
-          Admin Toolbox could not read your sidebar settings. This usually
-          means Home Assistant has changed how it stores them.
+          ${this._t("sidebar_failed")}
           <div class="error-detail">${esc(this._sidebarError)}</div>
         </div>`;
     }
     const cards = this._buildHiddenCards();
     const hasAddonCard = cards.some((c) => c.isAddon);
-    const hint = hasAddonCard ? `<div class="hint">Press and hold a card for controls</div>` : "";
+    const hint = hasAddonCard ? `<div class="hint">${this._t("hidden_hint")}</div>` : "";
     if (!cards.length) {
       return `
         <h2 class="section-heading">${esc(this._hiddenHeading())}</h2>
         ${hint}
         <div class="empty-block">
-          This page collects whatever panels you have hidden from your own
-          sidebar. To hide one: press and hold the "Home Assistant" title at
-          the top of the sidebar, then drag items into the hidden area.
+          ${this._t("hidden_empty")}
         </div>`;
     }
     return `
@@ -1130,7 +1229,7 @@ class AdminToolboxPanel extends HTMLElement {
     const extra = Array.isArray(this._config.extra) ? this._config.extra : [];
     const cards = extra.map((entry, index) => this._renderExtraCard(entry, index, isAdmin)).join("");
     const addButton = isAdmin
-      ? `<button class="add-link" data-action="add-link" title="Add a link"><ha-icon icon="mdi:plus"></ha-icon></button>`
+      ? `<button class="add-link" data-action="add-link" title="${this._t("link_add")}"><ha-icon icon="mdi:plus"></ha-icon></button>`
       : "";
     const form = this._form ? this._renderForm() : "";
     const rule = precededByContent ? `<hr class="section-rule">` : "";
@@ -1151,14 +1250,14 @@ class AdminToolboxPanel extends HTMLElement {
       // Missing a name or an address, so there is no usable link to tap -
       // but it must still be holdable, or a mistyped entry traps the user
       // with no way to fix it from the page at all.
-      const title = `Link ${index + 1}`;
+      const title = translate(this._hass, "link_unnamed", { number: index + 1 });
       const holdAttrs = isAdmin ? `data-extra-index="${index}" data-title="${esc(title)}"` : "";
       const overlay = menuHere ? this._renderExtraMenuOverlay(title, index, menuHere) : "";
       return `
         <div class="tool-card malformed" ${holdAttrs}>
           <div class="tool-card-main">
             <ha-icon icon="mdi:alert"></ha-icon>
-            <div class="tool-card-text"><div class="tool-card-title">extra[${index}] is missing name or url</div></div>
+            <div class="tool-card-text"><div class="tool-card-title">${this._t("link_malformed", { index })}</div></div>
           </div>
           ${actionErrorHere ? `<div class="action-error">${esc(actionErrorHere.message)}</div>` : ""}
           ${overlay}
@@ -1203,23 +1302,22 @@ class AdminToolboxPanel extends HTMLElement {
   }
 
   _renderExtraMenuOverlay(entryTitle, index, menu) {
-    const title = esc(entryTitle);
     if (menu.mode === "confirm") {
       return `
         <div class="menu-overlay" data-role="menu">
-          <div class="menu-question">Remove ${title}?</div>
+          <div class="menu-question">${this._t("remove_confirm", { name: entryTitle })}</div>
           <div class="menu-row">
-            <button data-menu-action="cancel" data-kind="extra" data-index="${index}">Cancel</button>
-            <button data-menu-action="remove" data-kind="extra" data-index="${index}" class="confirm-btn">Remove</button>
+            <button data-menu-action="cancel" data-kind="extra" data-index="${index}">${this._t("cancel")}</button>
+            <button data-menu-action="remove" data-kind="extra" data-index="${index}" class="confirm-btn">${this._t("remove")}</button>
           </div>
         </div>`;
     }
     return `
       <div class="menu-overlay" data-role="menu">
         <div class="menu-grid">
-          <button data-menu-action="edit" data-kind="extra" data-index="${index}">Edit</button>
-          <button data-menu-action="remove" data-kind="extra" data-index="${index}">Remove</button>
-          <button data-menu-action="cancel" data-kind="extra" data-index="${index}">Cancel</button>
+          <button data-menu-action="edit" data-kind="extra" data-index="${index}">${this._t("edit")}</button>
+          <button data-menu-action="remove" data-kind="extra" data-index="${index}">${this._t("remove")}</button>
+          <button data-menu-action="cancel" data-kind="extra" data-index="${index}">${this._t("cancel")}</button>
         </div>
       </div>`;
   }
@@ -1240,40 +1338,40 @@ class AdminToolboxPanel extends HTMLElement {
     const previewIcon = values.icon || "mdi:open-in-new";
     const hasImage = !!form.image;
     const themedImage = hasImage ? themedSelfhstUrl(form.image, isDarkTheme(this._hass)) : "";
-    const logoLabel = form.imageName || (hasImage ? "Custom image" : "");
+    const logoLabel = form.imageName || (hasImage ? translate(this._hass, "logo_custom") : "");
     return `
       <div class="link-form" data-role="form">
-        ${form.error ? `<div class="form-error">${esc(form.error)}<div class="form-error-hint">Admin Toolbox could not save this change.</div></div>` : ""}
+        ${form.error ? `<div class="form-error">${esc(form.error)}<div class="form-error-hint">${this._t("link_save_failed")}</div></div>` : ""}
         <div class="form-row">
-          <label class="form-label">Name</label>
+          <label class="form-label">${this._t("link_name")}</label>
           <input type="text" class="form-input" data-field="name" value="${esc(values.name)}">
         </div>
         <div class="form-row">
-          <label class="form-label">Address</label>
+          <label class="form-label">${this._t("link_address")}</label>
           <input type="text" class="form-input" data-field="url" value="${esc(values.url)}">
         </div>
         <div class="form-row logo-row" data-role="logo-match"${hasImage ? "" : " hidden"}>
           <img class="logo-match-img"${themedImage ? ` src="${esc(themedImage)}"` : ""} data-plain-url="${esc(form.image || "")}" alt="">
           <span class="logo-match-name" data-role="logo-match-name">${esc(logoLabel)}</span>
-          <button type="button" data-form-action="change-logo">Change</button>
-          <button type="button" data-form-action="use-icon">Use an icon instead</button>
+          <button type="button" data-form-action="change-logo">${this._t("logo_change")}</button>
+          <button type="button" data-form-action="use-icon">${this._t("logo_use_icon")}</button>
         </div>
         <div class="form-row icon-row" data-role="icon-row"${hasImage ? " hidden" : ""}>
-          <label class="form-label">Icon</label>
+          <label class="form-label">${this._t("link_icon")}</label>
           <input type="text" class="form-input" data-field="icon" value="${esc(values.icon)}">
           <ha-icon class="icon-preview" icon="${esc(previewIcon)}"></ha-icon>
         </div>
         <div class="logo-search" data-role="logo-search" hidden>
-          <input type="text" class="form-input" data-field="logo-search" placeholder="Search app logos...">
+          <input type="text" class="form-input" data-field="logo-search" placeholder="${this._t("logo_search")}">
           <div class="logo-search-results" data-role="logo-search-results"></div>
         </div>
         <div class="logo-suggestions" data-role="logo-suggestions" hidden>
-          <div class="logo-suggestions-heading">Did you mean?</div>
+          <div class="logo-suggestions-heading">${this._t("logo_suggestions")}</div>
           <div class="logo-search-results" data-role="logo-suggestions-list"></div>
         </div>
         <div class="form-buttons">
-          <button data-form-action="cancel">Cancel</button>
-          <button data-form-action="save" class="confirm-btn">Save</button>
+          <button data-form-action="cancel">${this._t("cancel")}</button>
+          <button data-form-action="save" class="confirm-btn">${this._t("save")}</button>
         </div>
       </div>`;
   }
@@ -1282,7 +1380,7 @@ class AdminToolboxPanel extends HTMLElement {
     const hass = this._hass;
     if (!hass) return `<style>${this._styles()}</style>`;
     if (!this._dataFetched) {
-      return `<style>${this._styles()}</style><div class="loading">Loading admin toolbox...</div>`;
+      return `<style>${this._styles()}</style><div class="loading">${this._t("loading")}</div>`;
     }
     const stats = this._renderStatsStrip();
     const hidden = this._renderHiddenSection();
