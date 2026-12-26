@@ -1,0 +1,41 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Admin Toolbox hinzufügen",
+        "description": "Fügt der Seitenleiste das Panel „Admin Toolbox“ hinzu. Es ist nur eine Instanz möglich. Alle Einstellungen lassen sich später über „Konfigurieren“ ändern."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Admin Toolbox ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Einstellungen für Admin Toolbox",
+        "description": "Links werden direkt im Panel bearbeitet, nicht hier.",
+        "data": {
+          "title": "Titel in der Seitenleiste",
+          "icon": "Symbol in der Seitenleiste",
+          "admin_only": "Nur für Administratoren",
+          "hidden_heading": "Überschrift über der Liste der ausgeblendeten Panels",
+          "extra_heading": "Überschrift über der Linkliste",
+          "chart_hours": "Zeitraum der Verlaufsdiagramme in Stunden",
+          "stats": "Sensoren, die als Statistik-Kacheln angezeigt werden",
+          "pin_above_settings": "Unten in der Seitenleiste anheften"
+        },
+        "data_description": {
+          "title": "Der Name dieses Eintrags in der Seitenleiste.",
+          "icon": "Das Symbol dieses Eintrags in der Seitenleiste.",
+          "admin_only": "Wenn aktiviert, können nur Administratoren das Panel sehen und öffnen.",
+          "hidden_heading": "Leer lassen, um den Standardtext des Panels zu verwenden.",
+          "extra_heading": "Leer lassen, um den Standardtext des Panels zu verwenden.",
+          "chart_hours": "Wie viele Stunden die Verlaufslinien abdecken, von 1 bis 168.",
+          "stats": "Sensor-Entitäten, die oben im Panel als Statistik-Kacheln angezeigt werden.",
+          "pin_above_settings": "Wenn aktiviert, steht der Eintrag „Admin Toolbox“ ganz unten in der Seitenleiste direkt über den Einstellungen statt am Ende der Liste."
+        }
+      }
+    }
+  }
+}
