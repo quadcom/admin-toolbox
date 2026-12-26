@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+### Added
+
+- The page now follows the language in your Home Assistant profile, starting
+  with German. Other languages still see it in English, and the English
+  wording has not changed.
+
 ## 1.2.1 - 2026-10-19
 
 ### Changed

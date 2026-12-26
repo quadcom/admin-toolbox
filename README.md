@@ -165,6 +165,13 @@ Anything else you have hidden - a dashboard you never open, a built-in page -
 is shown as a plain card with its icon and name. There is no version, dot or
 hold menu on those, because there is no add-on behind them.
 
+## Languages
+
+The page follows the language in your Home Assistant profile. English and
+German are included; any other language is shown in English. To add one, copy
+the `en` block of `TEXTS` at the top of `admin-toolbox.js` and translate the
+values. A heading you have set yourself is always shown as you wrote it.
+
 ## Limitations
 
 - The running dot needs a "running" reading that Home Assistant switches off
